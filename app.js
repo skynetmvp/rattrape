@@ -159,27 +159,21 @@ const putFood=x=>{S.me.food.push(x);draw();return send(sb.from("calorie_entries"
 const cutFood=x=>{S.me.food=S.me.food.filter(f=>f.id!==x.id);draw();return send(sb.from("calorie_entries").delete().eq("id",x.id))};
 const addFood=async(k,l)=>{const x={id:crypto.randomUUID(),k,l,t:Date.now()};if(await putFood(x))toast(`+ ${nb(k)} kcal`,l,"orange",()=>cutFood(x))};
 const putW=x=>{S.me.w=S.me.w.filter(o=>o.d!==x.d).concat(x).sort((a,b)=>a.d<b.d?-1:1);draw();return send(sb.from("weights").upsert({user_id:uid,jour:x.d,kg:x.kg}))};
-// Une appli web n'a pas accès à Santé : c'est l'app Raccourcis de l'iPhone qui lit les pas et les envoie ici.
-const RACC="",KEY="sb_publishable_L8mFD5FCpSGd-Um-DF7new_CADupl-t"; // RACC : lien iCloud du raccourci à partager, quand il existe
+// Une appli web n'a pas accès à Santé : l'appli gratuite Marrow lit les pas et les envoie à la fonction « pas » de la base.
+const MARROW="https://apps.apple.com/fr/app/id6800819435";
 const code=()=>{const c=store.get("rattrape-code");return c?.u===uid?c.c:null};
-const cp=(v,l)=>`<button type="button" class="act alt cp" data-a="cp" data-v="${v}">Copier ${l}</button>`;
-const guide=()=>`<ol class="how">${RACC?`<li>${cp("code","mon code")}</li><li><a class="act alt" href="${RACC}">Ajouter le raccourci</a><p>Colle ton code quand il te le demande.</p></li>`
-  :`<li>Ouvre l'app <b>Raccourcis</b>, touche <b>+</b> et nomme-le « Rattrape ».</li>
-  <li>Ajoute <b>Rechercher des échantillons de l'app Santé</b>. Type : <b>Pas</b>. Ajoute le filtre <b>Date de début</b> est <b>aujourd'hui</b>.<p>Avec une Apple Watch, ajoute aussi le filtre <b>Source</b> est ta montre. Sinon les pas comptent double.</p></li>
-  <li>Ajoute <b>Calculer les statistiques</b> et choisis <b>Somme</b>.</li>
-  <li>Ajoute <b>Obtenir le contenu de l'URL</b> et colle l'adresse.${cp("url","l'adresse")}</li>
-  <li>Dans cette action, touche la flèche. Méthode : <b>POST</b>. Dans <b>En-têtes</b>, ajoute <b>apikey</b> et colle la clé.${cp("key","la clé")}</li>
-  <li>Corps : <b>JSON</b>, avec deux champs <b>Texte</b> : <b>jeton</b>, où tu colles ton code, et <b>pas</b>, où tu mets la variable <b>Statistiques</b>.${cp("code","mon code")}</li>`}
-  <li>Lance le raccourci une fois et autorise tout ce qu'il demande. La ligne du bas doit passer à « Ça marche ».</li>
-  <li>Dans Raccourcis, onglet <b>Automatisation</b>, crée une automatisation <b>App</b>. Choisis <b>WhatsApp</b>, <b>Est ouverte</b>, <b>Exécuter immédiatement</b>, puis le raccourci Rattrape.<p>Santé est illisible quand l'iPhone est verrouillé. C'est pour ça qu'on passe par une app que tu ouvres souvent.</p></li></ol>`;
+const guide=()=>`<ol class="how"><li>Copie ton adresse personnelle.<button type="button" class="act alt" id="cp" data-a="cp">Copier mon adresse</button><p>Ne la partage pas : elle permet d'écrire tes pas.</p></li>
+  <li>Installe <b>Marrow</b>, gratuite et sans compte.<a class="act alt" href="${MARROW}" target="_blank" rel="noopener">Voir Marrow sur l'App Store</a><p>Quand elle demande l'accès à Santé, n'autorise que <b>Pas</b>.</p></li>
+  <li>Dans Marrow, ouvre <b>Connects</b>, puis <b>AI & Exports</b>, puis <b>Any URL</b>. Colle ton adresse et touche <b>Connect</b>.</li>
+  <li>Choisis <b>Health metrics</b>, <b>JSON</b>, toutes les heures. Active, puis touche <b>Run now</b>.</li></ol>`;
 const heard=()=>{const e=$("#heard");if(e){e.textContent=S?.auto?`Ça marche : ${nb(cnt(S.me))} pas aujourd'hui, reçu ${ago(S.auto)}.`:"En attente du premier envoi…";e.style.color=S?.auto?"var(--ok)":""}};
 setInterval(()=>{if($("#dlg").open&&$("#heard")&&!document.hidden)load().then(heard)},4e3);
 const A={
   async auto(){const old=S.auto!=null&&!code();
-    sheet("Pas automatiques",`<p class="s">Une fois réglé, tes pas partent de Santé vers Rattrape tout seuls. Sur iPhone seulement, compte cinq minutes.</p><div id="how">${old?`<p>Un raccourci est déjà relié à ton compte. Un nouveau code l'arrêtera.</p><button type="button" class="act alt" data-a="fresh">Créer un nouveau code</button>`:code()?guide():`<p class="s">Préparation de ton code…</p>`}</div><p class="s" id="heard" role="status"></p>`,()=>{location.href="shortcuts://";return false},"Ouvrir Raccourcis");
+    sheet("Pas automatiques",`<p class="s">À régler une seule fois. Ensuite, tes pas arrivent tout seuls plusieurs fois par jour, quand ton téléphone est déverrouillé.</p><div id="how">${old?`<p>Tes pas sont déjà reliés. Une nouvelle adresse arrêtera l'ancienne.</p><button type="button" class="act alt" data-a="fresh">Créer une nouvelle adresse</button>`:code()?guide():`<p class="s">Préparation de ton adresse…</p>`}</div><p class="s" id="heard" role="status"></p>`,()=>{},"Terminé");
     heard();if(!old&&!code())await A.fresh()},
   async fresh(){const{data,error}=await sb.rpc("creer_jeton");if(!$("#how"))return;if(error)return bad(say(error));store.set("rattrape-code",{u:uid,c:data});S.auto=0;$("#how").innerHTML=guide();heard()},
-  async cp(v){const b=$(`.cp[data-v=${v}]`),l=b.textContent;try{await navigator.clipboard.writeText({url:URL_+"/rest/v1/rpc/envoyer_pas",key:KEY,code:code()}[v]);b.textContent="Copié"}catch{b.textContent="Copie impossible"}setTimeout(()=>b.textContent=l,1800)},
+  async cp(){const b=$("#cp"),l=b.textContent;try{await navigator.clipboard.writeText(URL_+"/functions/v1/pas/"+code());b.textContent="Copié"}catch{b.textContent="Copie impossible"}setTimeout(()=>b.textContent=l,1800)},
   mode:v=>{mode=v;draw()},span:v=>{span=+v;draw()},close:()=>$("#dlg").close(),undo:()=>{$("#toast").classList.remove("on");undo?.();undo=null},retry:()=>load(),reg:v=>{reg=v==="1";const e=$("#email").value;gate();$("#email").value=e},
   goal(){const g=S.me.goal;let dir=g.dir;const sg=()=>`<div id="dir">${seg("dir",[["max","Maximum"],["min","Minimum"]],dir)}</div>`;A.dir=v=>{dir=v;$("#dir").outerHTML=sg()};
     sheet("Mes objectifs",field("gs","Pas par jour",g.s)+field("gk","Calories par jour",g.k)+sg()+`<p class="s">Maximum pour ne pas dépasser, minimum pour une prise de masse.</p>`,()=>{const s=num("gs"),k=num("gk");if(!(s>=500&&s<=100000))return bad("Mets un nombre de pas entre 500 et 100 000.");if(!(k>=1000&&k<=8000))return bad("Mets un objectif entre 1 000 et 8 000 kcal.");S.me.goal={s:Math.round(s),k:Math.round(k),dir};draw();send(sb.from("goals").upsert({user_id:uid,depuis:today(),pas:S.me.goal.s,kcal:S.me.goal.k,sens:dir}))})},
