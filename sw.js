@@ -1,5 +1,5 @@
 // Réseau d'abord, dernière version connue sinon. Les données ne passent jamais par ici.
-const C="rattrape-2",FILES=["./","supabase.js","app.js","manifest.webmanifest","icon-180.png"];
+const C="rattrape-3",FILES=["./","supabase.js","app.js","manifest.webmanifest","icon-180.png"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.allSettled(FILES.map(f=>c.add(new Request(f,{cache:"no-cache"}))))))});
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("rattrape-")&&x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener("fetch",e=>{
