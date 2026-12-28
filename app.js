@@ -21,14 +21,14 @@ async function load(){
   if(!uid)return;if(busy){again=true;return}busy=true;
   try{
     const me=uid,t=today(),ok=async q=>{const{data,error}=await q;if(error)throw error;return data};
-    const[pr,go,gr,mb,st,fo,w,wf]=await Promise.all([ok(sb.from("profiles").select("id,pseudo")),ok(sb.from("goals").select("user_id,pas,kcal,sens,depuis").order("depuis",{ascending:false})),ok(sb.from("groups").select("id,nom,code,owner")),ok(sb.from("memberships").select("user_id,statut,partage_pas,partage_kcal,partage_poids,cree").order("cree")),
-      ok(sb.from("steps_daily").select("user_id,jour,pas,source,maj").gte("jour",back(120)).order("jour",{ascending:false})),ok(sb.from("calorie_entries").select("id,user_id,jour,kcal,libelle,heure").gte("jour",t)),ok(sb.from("weights").select("jour,kg").eq("user_id",me).gte("jour",back(365)).order("jour")),ok(sb.from("weights").select("user_id,jour,kg").neq("user_id",me).gte("jour",back(60)).order("jour"))]);
+    const[pr,go,gr,mb,st,fo,w,wf,tk]=await Promise.all([ok(sb.from("profiles").select("id,pseudo")),ok(sb.from("goals").select("user_id,pas,kcal,sens,depuis").order("depuis",{ascending:false})),ok(sb.from("groups").select("id,nom,code,owner")),ok(sb.from("memberships").select("user_id,statut,partage_pas,partage_kcal,partage_poids,cree").order("cree")),
+      ok(sb.from("steps_daily").select("user_id,jour,pas,source,maj").gte("jour",back(120)).order("jour",{ascending:false})),ok(sb.from("calorie_entries").select("id,user_id,jour,kcal,libelle,heure").gte("jour",t)),ok(sb.from("weights").select("jour,kg").eq("user_id",me).gte("jour",back(365)).order("jour")),ok(sb.from("weights").select("user_id,jour,kg").neq("user_id",me).gte("jour",back(60)).order("jour")),ok(sb.from("device_tokens").select("dernier_usage"))]);
     if(uid!==me)return;
     const name=u=>pr.find(p=>p.id===u)?.pseudo;if(!name(me))return welcome();
     const goal=u=>{const g=go.find(x=>x.user_id===u);return g?{s:g.pas,k:g.kcal,dir:g.sens}:{s:10000,k:2200,dir:"max"}};
     const steps=u=>Object.fromEntries(st.filter(x=>x.user_id===u).map(x=>[x.jour,{n:x.pas,src:x.source,t:Date.parse(x.maj)}]));
     const mine=mb.find(m=>m.user_id===me),others=mb.filter(m=>m.user_id!==me),old=S;
-    S={u:me,day:t,me:{n:name(me),goal:goal(me),steps:steps(me),food:fo.filter(f=>f.user_id===me&&f.jour===t).map(f=>({id:f.id,k:f.kcal,l:f.libelle,t:Date.parse(f.heure)})),w:w.map(x=>({d:x.jour,kg:+x.kg}))},
+    S={u:me,day:t,auto:tk[0]?Date.parse(tk[0].dernier_usage)||0:null,me:{n:name(me),goal:goal(me),steps:steps(me),food:fo.filter(f=>f.user_id===me&&f.jour===t).map(f=>({id:f.id,k:f.kcal,l:f.libelle,t:Date.parse(f.heure)})),w:w.map(x=>({d:x.jour,kg:+x.kg}))},
       grp:gr[0]?{nom:gr[0].nom,code:gr[0].code,mine:gr[0].owner===me}:null,wait:mine?.statut==="attente",share:mine?{s:mine.partage_pas,k:mine.partage_kcal,w:mine.partage_poids}:null,
       fr:others.filter(m=>m.statut==="accepte").map((m,i)=>({id:m.user_id,n:name(m.user_id)||"?",c:HUES[i%5],on:m.partage_pas,steps:steps(m.user_id),goal:goal(m.user_id),kcal:m.partage_kcal?fo.filter(f=>f.user_id===m.user_id&&f.jour===t).reduce((a,f)=>a+f.kcal,0):null,w:m.partage_poids?wf.filter(x=>x.user_id===m.user_id).map(x=>({d:x.jour,kg:+x.kg})):null})),
       dem:others.filter(m=>m.statut==="attente").map(m=>({id:m.user_id,n:name(m.user_id)||"?"}))};
@@ -64,7 +64,7 @@ course(){
   <section class="card">${seg("mode",[["j","Aujourd'hui"],["s","Semaine"]],mode)}
   <svg class="track" viewBox="0 0 340 214" role="img" aria-label="Piste : ${esc(r.map(p=>`${p.n} ${nb(p.v)} pas`).join(", "))}">${lanes.map((p,k)=>`<path class="bed" d="${oval(k)}"/>`).join("")}${lanes.map((p,k)=>`<g data-lane="${p.id}" data-to="${Math.min(1,p.v/lap)}" style="--c:var(--${p.c})"><path class="run" d="${oval(k)}"/><circle r="9"/></g>`).join("")}
   <path class="fin" d="M170 ${216-lanes.length*19}V213"/><text x="170" y="${lanes.length>3?112:110}" data-count="${gap}">${nb(gap)}</text><text class="t" x="170" y="${lanes.length>3?130:132}">${line}</text></svg>
-  <p class="s" style="text-align:center;margin-bottom:16px">Un tour = ${nb(lap)} pas</p><button class="act" data-a="steps">Mettre à jour mes pas</button></section>
+  <p class="s" style="text-align:center;margin-bottom:16px">Un tour = ${nb(lap)} pas</p><button class="act${S.auto?" alt":""}" data-a="steps">${S.auto?"Corriger à la main":"Mettre à jour mes pas"}</button><button class="link" style="width:100%;text-align:center;margin-top:8px" data-a="auto">${S.auto?`Automatique, dernier envoi ${ago(S.auto)}`:"Rendre mes pas automatiques"}</button></section>
   <section class="card"><h2 style="margin-bottom:8px">Classement</h2><div id="rank">${r.map((p,k)=>{const e=p.steps[today()];return`<div class="row rank" data-id="${p.id}"><b>${k+1}</b>${ini(p.n,p.c)}<span>${esc(p.n)}<small>${e?`${e.src==="sante"?"Santé":"À la main"}, ${ago(e.t)}`:"Rien aujourd'hui"}</small></span><strong>${nb(p.v)}</strong></div>`}).join("")}</div>${S.fr.filter(f=>!f.on).map(f=>`<p class="s" style="padding-top:10px">${esc(f.n)} ne partage pas ses pas.</p>`).join("")}</section>
   <section class="card"><div class="sp"><h2>Ta série</h2><b>${n} jour${n>1?"s":""}</b></div><p class="s">${left?`Encore ${nb(left)} pas aujourd'hui pour ${n?"la garder":"la lancer"}.`:"Objectif du jour atteint."}</p>
   <div class="week">${weekDays().map(d=>{const v=S.me.steps[d]?.n||0;return`<span aria-label="${nb(v)} pas"><i style="--p:${Math.min(100,v/S.me.goal.s*100)};--c:var(--${v>=S.me.goal.s?"ok":"orange"})"></i>${d===today()?`<b style="color:var(--ink)">auj.</b>`:at(d).toLocaleDateString("fr-FR",{weekday:"short"})}</span>`}).join("")}</div></section>`},
@@ -141,7 +141,7 @@ async function auth(f){
 let ch;function enter(){tab="course";for(const k in was)delete was[k];$("#nav").innerHTML="";$("#app").innerHTML=`<p class="s" style="text-align:center;padding:60px 0">Chargement…</p>`;load();if(ch)sb.removeChannel(ch);let w;const soon=()=>{clearTimeout(w);w=setTimeout(load,400)};ch=sb.channel("course");for(const table of["steps_daily","memberships"])ch.on("postgres_changes",{event:"*",schema:"public",table},soon);ch.subscribe()}
 sb.auth.onAuthStateChange((ev,s)=>setTimeout(()=>{ // hors du rappel : la librairie interdit d'y relancer une requête
   if(joining)return;const id=s?.user?.id||null;
-  if(!id){if(ev==="INITIAL_SESSION"&&!navigator.onLine&&(S=store.get("rattrape-cache")))return draw(true);uid=S=null;store.set("rattrape-cache",null);if(ch){sb.removeChannel(ch);ch=null}if(!$("#auth"))gate();return}
+  if(!id){if(ev==="INITIAL_SESSION"&&!navigator.onLine&&(S=store.get("rattrape-cache")))return draw(true);uid=S=null;store.set("rattrape-cache",null);store.set("rattrape-code",null);if(ch){sb.removeChannel(ch);ch=null}if(!$("#auth"))gate();return}
   if(id===uid)return;uid=id;const c=store.get("rattrape-cache");enter();if(c?.u===id&&c.day===today()){S=c;draw(true)}},0));
 
 /* ---------- Bandeau, feuilles, actions ---------- */
@@ -159,7 +159,27 @@ const putFood=x=>{S.me.food.push(x);draw();return send(sb.from("calorie_entries"
 const cutFood=x=>{S.me.food=S.me.food.filter(f=>f.id!==x.id);draw();return send(sb.from("calorie_entries").delete().eq("id",x.id))};
 const addFood=async(k,l)=>{const x={id:crypto.randomUUID(),k,l,t:Date.now()};if(await putFood(x))toast(`+ ${nb(k)} kcal`,l,"orange",()=>cutFood(x))};
 const putW=x=>{S.me.w=S.me.w.filter(o=>o.d!==x.d).concat(x).sort((a,b)=>a.d<b.d?-1:1);draw();return send(sb.from("weights").upsert({user_id:uid,jour:x.d,kg:x.kg}))};
+// Une appli web n'a pas accès à Santé : c'est l'app Raccourcis de l'iPhone qui lit les pas et les envoie ici.
+const RACC="",KEY="sb_publishable_L8mFD5FCpSGd-Um-DF7new_CADupl-t"; // RACC : lien iCloud du raccourci à partager, quand il existe
+const code=()=>{const c=store.get("rattrape-code");return c?.u===uid?c.c:null};
+const cp=(v,l)=>`<button type="button" class="act alt cp" data-a="cp" data-v="${v}">Copier ${l}</button>`;
+const guide=()=>`<ol class="how">${RACC?`<li>${cp("code","mon code")}</li><li><a class="act alt" href="${RACC}">Ajouter le raccourci</a><p>Colle ton code quand il te le demande.</p></li>`
+  :`<li>Ouvre l'app <b>Raccourcis</b>, touche <b>+</b> et nomme-le « Rattrape ».</li>
+  <li>Ajoute <b>Rechercher des échantillons de l'app Santé</b>. Type : <b>Pas</b>. Ajoute le filtre <b>Date de début</b> est <b>aujourd'hui</b>.<p>Avec une Apple Watch, ajoute aussi le filtre <b>Source</b> est ta montre. Sinon les pas comptent double.</p></li>
+  <li>Ajoute <b>Calculer les statistiques</b> et choisis <b>Somme</b>.</li>
+  <li>Ajoute <b>Obtenir le contenu de l'URL</b> et colle l'adresse.${cp("url","l'adresse")}</li>
+  <li>Dans cette action, touche la flèche. Méthode : <b>POST</b>. Dans <b>En-têtes</b>, ajoute <b>apikey</b> et colle la clé.${cp("key","la clé")}</li>
+  <li>Corps : <b>JSON</b>, avec deux champs <b>Texte</b> : <b>jeton</b>, où tu colles ton code, et <b>pas</b>, où tu mets la variable <b>Statistiques</b>.${cp("code","mon code")}</li>`}
+  <li>Lance le raccourci une fois et autorise tout ce qu'il demande. La ligne du bas doit passer à « Ça marche ».</li>
+  <li>Dans Raccourcis, onglet <b>Automatisation</b>, crée une automatisation <b>App</b>. Choisis <b>WhatsApp</b>, <b>Est ouverte</b>, <b>Exécuter immédiatement</b>, puis le raccourci Rattrape.<p>Santé est illisible quand l'iPhone est verrouillé. C'est pour ça qu'on passe par une app que tu ouvres souvent.</p></li></ol>`;
+const heard=()=>{const e=$("#heard");if(e){e.textContent=S?.auto?`Ça marche : ${nb(cnt(S.me))} pas aujourd'hui, reçu ${ago(S.auto)}.`:"En attente du premier envoi…";e.style.color=S?.auto?"var(--ok)":""}};
+setInterval(()=>{if($("#dlg").open&&$("#heard")&&!document.hidden)load().then(heard)},4e3);
 const A={
+  async auto(){const old=S.auto!=null&&!code();
+    sheet("Pas automatiques",`<p class="s">Une fois réglé, tes pas partent de Santé vers Rattrape tout seuls. Sur iPhone seulement, compte cinq minutes.</p><div id="how">${old?`<p>Un raccourci est déjà relié à ton compte. Un nouveau code l'arrêtera.</p><button type="button" class="act alt" data-a="fresh">Créer un nouveau code</button>`:code()?guide():`<p class="s">Préparation de ton code…</p>`}</div><p class="s" id="heard" role="status"></p>`,()=>{location.href="shortcuts://";return false},"Ouvrir Raccourcis");
+    heard();if(!old&&!code())await A.fresh()},
+  async fresh(){const{data,error}=await sb.rpc("creer_jeton");if(!$("#how"))return;if(error)return bad(say(error));store.set("rattrape-code",{u:uid,c:data});S.auto=0;$("#how").innerHTML=guide();heard()},
+  async cp(v){const b=$(`.cp[data-v=${v}]`),l=b.textContent;try{await navigator.clipboard.writeText({url:URL_+"/rest/v1/rpc/envoyer_pas",key:KEY,code:code()}[v]);b.textContent="Copié"}catch{b.textContent="Copie impossible"}setTimeout(()=>b.textContent=l,1800)},
   mode:v=>{mode=v;draw()},span:v=>{span=+v;draw()},close:()=>$("#dlg").close(),undo:()=>{$("#toast").classList.remove("on");undo?.();undo=null},retry:()=>load(),reg:v=>{reg=v==="1";const e=$("#email").value;gate();$("#email").value=e},
   goal(){const g=S.me.goal;let dir=g.dir;const sg=()=>`<div id="dir">${seg("dir",[["max","Maximum"],["min","Minimum"]],dir)}</div>`;A.dir=v=>{dir=v;$("#dir").outerHTML=sg()};
     sheet("Mes objectifs",field("gs","Pas par jour",g.s)+field("gk","Calories par jour",g.k)+sg()+`<p class="s">Maximum pour ne pas dépasser, minimum pour une prise de masse.</p>`,()=>{const s=num("gs"),k=num("gk");if(!(s>=500&&s<=100000))return bad("Mets un nombre de pas entre 500 et 100 000.");if(!(k>=1000&&k<=8000))return bad("Mets un objectif entre 1 000 et 8 000 kcal.");S.me.goal={s:Math.round(s),k:Math.round(k),dir};draw();send(sb.from("goals").upsert({user_id:uid,depuis:today(),pas:S.me.goal.s,kcal:S.me.goal.k,sens:dir}))})},
