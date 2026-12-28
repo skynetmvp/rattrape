@@ -89,7 +89,7 @@ groupe(){
   ${S.share?`<section class="card"><h2>Ce que le groupe voit de toi</h2><div style="margin-top:8px">${tg("share","s",S.share.s,"Pas",S.share.s?"Tu es dans le classement des autres":"Tu n'es pas dans le classement des autres")}${tg("share","k",S.share.k,"Calories",S.share.k?"Total du jour et objectif":"Toi seul")}${tg("share","w",S.share.w,"Poids",S.share.w?"Tes pesées":"Toi seul")}</div></section>`:""}
   <section class="card"><h2>Alertes dans l'appli</h2><div style="margin-top:8px">${tg("al","pass",al.pass,"Dépassement","Quand un ami te passe devant")}${tg("al","goal",al.goal,"Objectif atteint","Quand tu finis ta journée")}</div></section>
   <section class="card"><h2>Mes objectifs</h2><p class="s" style="margin:4px 0 14px">${nb(S.me.goal.s)} pas et ${nb(S.me.goal.k)} kcal ${S.me.goal.dir==="min"?"minimum":"maximum"} par jour</p><button class="act alt" data-a="goal">Modifier</button></section>
-  <section class="card"><h2>Mon compte</h2><div class="stack" style="margin-top:14px"><button class="act alt" data-a="export">Copier mes données</button><button class="act alt" data-a="out">Se déconnecter</button>${S.share?`<button class="act alt" data-a="leave">Quitter le groupe</button>`:""}<button class="act alt" style="color:var(--over)" data-a="kill">Supprimer mon compte</button></div></section>`}};
+  <section class="card"><h2>Mon compte</h2><div class="stack" style="margin-top:14px"><button class="act alt" data-a="nick">Changer de pseudo</button><button class="act alt" data-a="export">Copier mes données</button>${anon?"":`<button class="act alt" data-a="out">Se déconnecter</button>`}${S.share?`<button class="act alt" data-a="leave">Quitter le groupe</button>`:""}<button class="act alt" style="color:var(--over)" data-a="kill">Supprimer mon compte</button></div></section>`}};
 
 function plot(){
   const s=$("#plot");if(!s)return;const W=s.clientWidth,H=220,R=40,B=26,T=10,from=at(back(span)).getTime(),to=at(today()).getTime();
@@ -122,25 +122,25 @@ function draw(enter){
   motion();plot()}
 
 /* ---------- Connexion ---------- */
-let reg=true;
+let old=false,anon=true; // old : écran des premiers comptes, créés avec un e-mail
 const inp=(id,l,type,ac,more="")=>`<label for="${id}">${l}<input id="${id}" name="${id}" type="${type}" autocomplete="${ac}" ${more}></label>`;
 function gate(){
   $("#nav").hidden=true;$("#nav").innerHTML="";$("#title").textContent="Rattrape";$("#day").textContent=$("#sub").textContent="";
   const app=navigator.standalone||matchMedia("(display-mode:standalone)").matches;
   $("#app").innerHTML=`${app?"":`<section class="card"><h2>D'abord, installe-la</h2><p class="s" style="margin-top:4px">Sur iPhone, dans Safari : touche Partager, puis «\u00a0Sur l'écran d'accueil\u00a0». Ouvre ensuite Rattrape depuis son icône et crée ton compte là.</p></section>`}
-  <section class="card"><form id="auth" novalidate style="padding:0">${`<div>${seg("reg",[["1","Créer un compte"],["0","Se connecter"]],reg?"1":"0")}</div>`}${reg?inp("pseudo","Pseudo, vu par ton groupe","text","nickname",'maxlength="20"'):""}${inp("email","E-mail","email","username",'inputmode="email" autocapitalize="off"')}${inp("pass","Mot de passe","password",reg?"new-password":"current-password")}<p class="err" id="aerr" role="alert"></p><button class="act">${reg?"Créer mon compte":"Se connecter"}</button>${reg?`<p class="s">Garde le mot de passe dans ton trousseau : il n'y a pas encore de «\u00a0mot de passe oublié\u00a0». Tes données restent privées tant que tu ne les partages pas.</p>`:""}</form></section>`}
+  <section class="card"><form id="auth" novalidate style="padding:0">${old?inp("email","E-mail","email","username",'inputmode="email" autocapitalize="off"')+inp("pass","Mot de passe","password","current-password"):inp("pseudo","Ton pseudo, vu par ton groupe","text","nickname",'maxlength="20"')}<p class="err" id="aerr" role="alert"></p><button class="act">${old?"Se connecter":"C'est parti"}</button>${old?"":`<p class="s">Pas de mot de passe : ton compte reste sur ce téléphone. Si tu supprimes l'appli, il est perdu.</p>`}<button type="button" class="link" data-a="old">${old?"Retour":"J'ai un ancien compte avec e-mail"}</button></form></section>`}
 function welcome(){if($("#auth"))return;$("#nav").hidden=true;$("#title").textContent="Rattrape";$("#app").innerHTML=`<section class="card"><form id="auth" novalidate style="padding:0"><h2>Choisis ton pseudo</h2>${inp("pseudo","Vu par ton groupe","text","nickname",'maxlength="20"')}<p class="err" id="aerr" role="alert"></p><button class="act">Continuer</button><button type="button" class="link" data-a="out">Se déconnecter</button></form></section>`}
 const profile=async p=>{const{error}=await sb.from("profiles").upsert({id:uid,pseudo:p});return error||(await sb.from("goals").upsert({user_id:uid,depuis:today()})).error};
 let joining=false;
 async function auth(f){
   const err=t=>{$("#aerr").textContent=t},btn=f.querySelector(".act"),ps=$("#pseudo")?.value.trim(),em=$("#email")?.value.trim(),pw=$("#pass")?.value;err("");
-  if($("#pseudo")&&!ps)return err("Mets un pseudo.");if($("#email")&&!/^\S+@\S+\.\S+$/.test(em))return err("Mets une adresse e-mail valide.");if($("#pass")&&reg&&pw.length<8)return err("Mets au moins 8 caractères.");if($("#pass")&&!pw)return err("Mets ton mot de passe.");
+  if($("#pseudo")&&!ps)return err("Mets un pseudo.");if($("#email")&&!/^\S+@\S+\.\S+$/.test(em))return err("Mets une adresse e-mail valide.");if($("#pass")&&!pw)return err("Mets ton mot de passe.");
   btn.disabled=true;joining=true;let e;
-  try{if($("#email")){const r=reg?await sb.auth.signUp({email:em,password:pw}):await sb.auth.signInWithPassword({email:em,password:pw});e=r.error;if(!e&&!r.data.session)return err("Compte créé, mais l'e-mail doit être confirmé.");if(!e)uid=r.data.session.user.id}if(!e&&ps)e=await profile(ps)}catch(x){e=x}finally{joining=false;btn.disabled=false}
+  try{if($("#email")||!uid){const r=$("#email")?await sb.auth.signInWithPassword({email:em,password:pw}):await sb.auth.signInAnonymously();e=r.error;if(!e){uid=r.data.user.id;anon=!!r.data.user.is_anonymous}}if(!e&&ps)e=await profile(ps)}catch(x){e=x}finally{joining=false;btn.disabled=false}
   if(e)return err(say(e));enter()}
 let ch;function enter(){tab="course";for(const k in was)delete was[k];$("#nav").innerHTML="";$("#app").innerHTML=`<p class="s" style="text-align:center;padding:60px 0">Chargement…</p>`;load();if(ch)sb.removeChannel(ch);let w;const soon=()=>{clearTimeout(w);w=setTimeout(load,400)};ch=sb.channel("course");for(const table of["steps_daily","memberships"])ch.on("postgres_changes",{event:"*",schema:"public",table},soon);ch.subscribe()}
 sb.auth.onAuthStateChange((ev,s)=>setTimeout(()=>{ // hors du rappel : la librairie interdit d'y relancer une requête
-  if(joining)return;const id=s?.user?.id||null;
+  if(joining)return;const id=s?.user?.id||null;if(id)anon=!!s.user.is_anonymous;
   if(!id){if(ev==="INITIAL_SESSION"&&!navigator.onLine&&(S=store.get("rattrape-cache")))return draw(true);uid=S=null;store.set("rattrape-cache",null);store.set("rattrape-code",null);if(ch){sb.removeChannel(ch);ch=null}if(!$("#auth"))gate();return}
   if(id===uid)return;uid=id;const c=store.get("rattrape-cache");enter();if(c?.u===id&&c.day===today()){S=c;draw(true)}},0));
 
@@ -164,17 +164,19 @@ const MARROW="https://apps.apple.com/fr/app/id6800819435";
 const code=()=>{const c=store.get("rattrape-code");return c?.u===uid?c.c:null};
 const guide=()=>`<ol class="how"><li>Copie ton adresse personnelle.<button type="button" class="act alt" id="cp" data-a="cp">Copier mon adresse</button><p>Ne la partage pas : elle permet d'écrire tes pas.</p></li>
   <li>Installe <b>Marrow</b>, gratuite et sans compte.<a class="act alt" href="${MARROW}" target="_blank" rel="noopener">Voir Marrow sur l'App Store</a><p>Quand elle demande l'accès à Santé, n'autorise que <b>Pas</b>.</p></li>
-  <li>Dans Marrow, ouvre <b>Connects</b>, puis <b>AI & Exports</b>, puis <b>Any URL</b>. Colle ton adresse et touche <b>Connect</b>.</li>
-  <li>Choisis <b>Health metrics</b>, <b>JSON</b>, toutes les heures. Active, puis touche <b>Run now</b>.</li></ol>`;
+  <li>Dans Marrow, ouvre <b>Connexions</b>, active <b>Apple Health</b>, puis va dans <b>Exports</b> et touche <b>Automatisation personnalisée</b>.</li>
+  <li>Garde <b>API REST ou webhook</b> et <b>JSON</b>. Colle ton adresse à l'étape suivante.</li>
+  <li>Choisis les données de santé et la fréquence <b>la plus courte</b>. Active, puis lance un premier envoi.</li>
+  <li>Dans Réglages > Général de l'iPhone, active <b>Actualisation en arrière-plan</b> pour Marrow. Ne la ferme pas en la balayant.</li></ol>`;
 const heard=()=>{const e=$("#heard");if(e){e.textContent=S?.auto?`Ça marche : ${nb(cnt(S.me))} pas aujourd'hui, reçu ${ago(S.auto)}.`:"En attente du premier envoi…";e.style.color=S?.auto?"var(--ok)":""}};
 setInterval(()=>{if($("#dlg").open&&$("#heard")&&!document.hidden)load().then(heard)},4e3);
 const A={
   async auto(){const old=S.auto!=null&&!code();
-    sheet("Pas automatiques",`<p class="s">À régler une seule fois. Ensuite, tes pas arrivent tout seuls plusieurs fois par jour, quand ton téléphone est déverrouillé.</p><div id="how">${old?`<p>Tes pas sont déjà reliés. Une nouvelle adresse arrêtera l'ancienne.</p><button type="button" class="act alt" data-a="fresh">Créer une nouvelle adresse</button>`:code()?guide():`<p class="s">Préparation de ton adresse…</p>`}</div><p class="s" id="heard" role="status"></p>`,()=>{},"Terminé");
+    sheet("Pas automatiques",`<p class="s">À régler une seule fois. Ensuite, tes pas arrivent tout seuls, au rythme que l'iPhone autorise. Pour un envoi immédiat, ouvre Marrow.</p><div id="how">${old?`<p>Tes pas sont déjà reliés. Une nouvelle adresse arrêtera l'ancienne.</p><button type="button" class="act alt" data-a="fresh">Créer une nouvelle adresse</button>`:code()?guide():`<p class="s">Préparation de ton adresse…</p>`}</div><p class="s" id="heard" role="status"></p>`,()=>{},"Terminé");
     heard();if(!old&&!code())await A.fresh()},
   async fresh(){const{data,error}=await sb.rpc("creer_jeton");if(!$("#how"))return;if(error)return bad(say(error));store.set("rattrape-code",{u:uid,c:data});S.auto=0;$("#how").innerHTML=guide();heard()},
   async cp(){const b=$("#cp"),l=b.textContent;try{await navigator.clipboard.writeText(URL_+"/functions/v1/pas/"+code());b.textContent="Copié"}catch{b.textContent="Copie impossible"}setTimeout(()=>b.textContent=l,1800)},
-  mode:v=>{mode=v;draw()},span:v=>{span=+v;draw()},close:()=>$("#dlg").close(),undo:()=>{$("#toast").classList.remove("on");undo?.();undo=null},retry:()=>load(),reg:v=>{reg=v==="1";const e=$("#email").value;gate();$("#email").value=e},
+  mode:v=>{mode=v;draw()},span:v=>{span=+v;draw()},close:()=>$("#dlg").close(),undo:()=>{$("#toast").classList.remove("on");undo?.();undo=null},retry:()=>load(),old:()=>{old=!old;gate()},
   goal(){const g=S.me.goal;let dir=g.dir;const sg=()=>`<div id="dir">${seg("dir",[["max","Maximum"],["min","Minimum"]],dir)}</div>`;A.dir=v=>{dir=v;$("#dir").outerHTML=sg()};
     sheet("Mes objectifs",field("gs","Pas par jour",g.s)+field("gk","Calories par jour",g.k)+sg()+`<p class="s">Maximum pour ne pas dépasser, minimum pour une prise de masse.</p>`,()=>{const s=num("gs"),k=num("gk");if(!(s>=500&&s<=100000))return bad("Mets un nombre de pas entre 500 et 100 000.");if(!(k>=1000&&k<=8000))return bad("Mets un objectif entre 1 000 et 8 000 kcal.");S.me.goal={s:Math.round(s),k:Math.round(k),dir};draw();send(sb.from("goals").upsert({user_id:uid,depuis:today(),pas:S.me.goal.s,kcal:S.me.goal.k,sens:dir}))})},
   steps(){sheet("Mes pas aujourd'hui",field("st","Total affiché dans Santé",cnt(S.me)||"")+`<div class="three">${[1000,2500,5000].map(n=>`<button type="button" class="act alt" data-a="plus" data-v="${n}">+ ${nb(n)}</button>`).join("")}</div>`,()=>{const n=num("st");if(!(n>=0&&n<=100000))return bad("Mets un nombre entre 0 et 100 000.");setSteps(Math.round(n))});$("#st").select()},
@@ -193,6 +195,7 @@ const A={
   async export(){ // Safari veut que la copie démarre pendant l'appui : on lui donne une promesse
     const p=Promise.all(["profiles","goals","steps_daily","calorie_entries","weights"].map(async t=>[t,(await sb.from(t).select("*").eq(t==="profiles"?"id":"user_id",uid)).data])).then(r=>new Blob([JSON.stringify(Object.fromEntries(r),null,1)],{type:"text/plain"}));
     try{await navigator.clipboard.write([new ClipboardItem({"text/plain":p})]);toast("Données copiées","Colle-les dans une note pour les garder.","ok")}catch{toast("Copie impossible","Réessaie avec du réseau.","over")}},
+  nick:()=>sheet("Changer de pseudo",field("nk","Vu par ton groupe",S.me.n,"text",'maxlength="20"'),async()=>{const n=$("#nk").value.trim();if(!n)return bad("Mets un pseudo.");const{error}=await sb.from("profiles").update({pseudo:n}).eq("id",uid);if(error)return bad(say(error));await load();draw()}),
   out:async()=>{await sb.auth.signOut({scope:"local"})},
   leave:()=>sheet("Quitter le groupe ?",`<p>Le groupe ne verra plus rien de toi. ${S.grp?.mine?"Le groupe passe au membre suivant, ou disparaît s'il est vide.":"Il faudra un nouveau code pour revenir."}</p>`,async()=>await rpc("quitter_groupe")!==false,"Quitter le groupe"),
   kill:()=>sheet("Supprimer ton compte ?",`<p>Tes pas, calories, pesées et ton compte seront effacés pour toujours. Personne ne pourra les récupérer.</p>`,async()=>{const{error}=await sb.rpc("supprimer_compte");if(error)return bad(say(error));await sb.auth.signOut({scope:"local"})},"Supprimer définitivement")};
