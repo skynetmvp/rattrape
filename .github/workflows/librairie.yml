@@ -1,0 +1,19 @@
+name: Librairie
+on:
+  push:
+    paths: [.github/workflows/librairie.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  librairie:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL https://registry.npmjs.org/@supabase/supabase-js/-/supabase-js-2.120.1.tgz | tar xzO package/dist/umd/supabase.js > supabase.js
+          echo "cd6b2c20154d569a06b18f3e73493db0e2d59b2ae44dd8317a046a8613ca5246  supabase.js" | sha256sum -c
+          git config user.name robot
+          git config user.email robot@users.noreply.github.com
+          git add supabase.js
+          git diff --cached --quiet || (git commit -m "Librairie" && git pull --rebase && git push)
