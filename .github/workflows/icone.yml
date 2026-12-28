@@ -1,0 +1,18 @@
+name: Icone
+on:
+  push:
+    paths: [icon.py]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  icone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 icon.py
+      - run: |
+          git config user.name robot
+          git config user.email robot@users.noreply.github.com
+          git add icon-180.png icon-512.png
+          git diff --cached --quiet || (git commit -m "Icone" && git pull --rebase && git push)
